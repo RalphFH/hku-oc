@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# OpenConnect starts this process group only after authentication. It sends
+# SIGHUP to the entire group on shutdown, including the timer and any curl.
+set -eu
+[[ ${VPNFD:-} =~ ^[0-9]+$ && $# == 1 && $1 == /* ]] || exit 2
+
+keepalive() {
+    local owner=$1
+    # Only ocproxy should retain OpenConnect's datagram socket. Move its
+    # descriptor to a known slot in this subshell and close it before sleep.
+    if [[ $VPNFD != 3 ]]; then exec 3<&"$VPNFD"-; fi
+    exec 3<&-
+    unset VPNFD
+
+    while sleep 600; do
+        kill -0 "$owner" 2>/dev/null || return 0
+        # Ignore curlrc and NO_PROXY. A failed SOCKS connection stays failed.
+        if ! curl -q --silent --head --output /dev/null --noproxy '' \
+            --proxy socks5h://127.0.0.1:11080 --connect-timeout 5 --max-time 12 \
+            https://www.hku.hk/; then
+            echo 'hku-oc: keepalive failed. Will retry at the next interval.' >&2
+        fi
+    done
+}
+
+if [[ ${HKU_OC_KEEPALIVE:-1} != 0 ]]; then
+    echo 'hku-oc: VPN keepalive every 10 min via SOCKS5 (disable with --no-keepalive).' >&2
+    keepalive "$$" </dev/null &
+fi
+exec "$1" -D 11080

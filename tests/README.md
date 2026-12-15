@@ -5,7 +5,7 @@ Run from the project root. No test needs a real HKU account.
 | Command | Requirements and coverage |
 | --- | --- |
 | `bash tests/launcher.sh` | Bash and standard shell utilities. Stubs both OS paths and VPN commands, including a busy port. |
-| `python3 tests/keepalive.py` | Python 3.9+ and ocproxy. Simulates an established TCP connection over a local socket pair and compares the default with a two-second keepalive. |
+| `python3 tests/keepalive.py` | Python 3.9+. Stubs sleep, curl and ocproxy. Tests idle requests, timeout recovery, opt-out and shutdown without an external network or a ten-minute wait. |
 | `python3 tests/integration.py` | macOS command line tools, OpenConnect, Python 3.9+ and `cryptography`. Tests manual login against a temporary loopback TLS server. |
 | `python3 tests/integration.py --keychain` | Also checks saving, updating, deleting and reusing a temporary Keychain item, including incorrect PIN and MFA responses. |
 

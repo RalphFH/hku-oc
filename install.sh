@@ -43,6 +43,7 @@ case "$(uname -s)" in
     *) echo 'Supported systems: macOS and Linux.' >&2; exit 1 ;;
 esac
 
-mkdir -p "$prefix/bin"
+mkdir -p "$prefix/bin" "$prefix/libexec/hku-oc"
+install -m 755 libexec/hku-oc/tunnel "$prefix/libexec/hku-oc/tunnel"
 install -m 755 bin/hku-oc "$prefix/bin/hku-oc"
 printf 'Installed %s/bin/hku-oc\n' "$prefix"

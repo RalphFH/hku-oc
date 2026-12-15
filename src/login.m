@@ -216,12 +216,23 @@ int main(int argc, const char *argv[]) {
         }
         BOOL manual = argc == 2 && !strcmp(argv[1], "--manual");
         if (argc != 1 && !manual) errx(2, "用法：hku-oc [--setup | --manual | --forget]");
+#ifndef HKU_OC_TESTING
+        // Use the tunnel script installed next to this executable. Ignore any
+        // inherited path and let the shell expand it as a single argument.
+        char executable[PATH_MAX];
+        uint32_t size = sizeof executable;
+        if (_NSGetExecutablePath(executable, &size)) errx(1, "程序路径过长。");
+        NSString *dir = [[@(executable) stringByResolvingSymlinksInPath] stringByDeletingLastPathComponent];
+        const char *tunnel = [dir stringByAppendingPathComponent:@"tunnel"].fileSystemRepresentation;
+        if (access(tunnel, X_OK) || setenv("HKU_OC_TUNNEL", tunnel, 1))
+            err(1, "无法加载 hku-oc 的 tunnel 脚本，请重新安装");
+#endif
         const char *args[20] = {
             OC_CLIENT, "--timestamp", "--protocol=anyconnect", "--no-proxy", "--no-dtls",
 #ifdef HKU_OC_TESTING
             "--cookieonly", "--no-system-trust", "--cafile=" TEST_CAFILE
 #else
-            "--script-tun", "--script=exec " OC_PROXY " -D 11080 -k 60"
+            "--script-tun", ("--script=exec \"$HKU_OC_TUNNEL\" " OC_PROXY)
 #endif
         };
         int i = 0;
