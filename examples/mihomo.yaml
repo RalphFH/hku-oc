@@ -1,0 +1,21 @@
+# Merge the entries into the corresponding sections of an existing profile.
+# Place the DIRECT rules before the HKU rule, all before broader matches.
+# For fake-ip DNS, merge these exclusions into a blacklist-mode fake-ip-filter.
+dns:
+  fake-ip-filter:
+    - vpn2fa.hku.hk
+    - vpn2fa-a.hku.hk
+    - vpn2fa-b.hku.hk
+
+proxies:
+  - name: HKU OpenConnect
+    type: socks5
+    server: 127.0.0.1
+    port: 11080
+    udp: false
+
+rules:
+  - DOMAIN,vpn2fa.hku.hk,DIRECT
+  - DOMAIN,vpn2fa-a.hku.hk,DIRECT
+  - DOMAIN,vpn2fa-b.hku.hk,DIRECT
+  - AND,((NETWORK,TCP),(DOMAIN-SUFFIX,hku.hk)),HKU OpenConnect

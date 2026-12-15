@@ -1,0 +1,72 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+set -eu
+
+usage() {
+    cat <<'HELP'
+hku-oc 0.1.0 — HKUVPN through a local SOCKS5 proxy
+Usage: hku-oc [--manual | --setup | --forget | --help | --version]
+
+  no option   Use macOS Keychain if installed, otherwise log in manually
+  --manual    Enter email, Portal PIN and MFA code without using Keychain
+  --setup     Save or update email and PIN without connecting (macOS)
+  --forget    Delete the saved login (macOS)
+
+Keep the terminal open. Press Ctrl+C to disconnect.
+HELP
+}
+
+die() {
+    printf '%s\n' "$1" >&2
+    exit 1
+}
+
+if (( $# > 1 )); then usage >&2; exit 2; fi
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    --version) echo "hku-oc 0.1.0"; exit 0 ;;
+    --setup|--forget|--manual|'') ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+# A checkout can be run directly in manual mode. Only an installed macOS
+# launcher has a sibling libexec directory containing the Keychain helper.
+prefix=$(cd -P "$(dirname "$0")/.." && pwd)
+helper="$prefix/libexec/hku-oc/login"
+keychain=false
+case "$(uname -s)" in
+    Darwin) if [[ -x "$helper" ]]; then keychain=true; fi ;;
+    Linux) ;;
+    *) die 'This launcher supports macOS and Linux.' ;;
+esac
+if [[ ${1:-} == --setup || ${1:-} == --forget ]]; then
+    "$keychain" || die 'Keychain requires macOS and an installed helper. Run ./install.sh on macOS.'
+    exec "$helper" "$1"
+fi
+
+# Check before reading credentials. ocproxy defaults to loopback only.
+port_in_use() {
+    if type -P nc >/dev/null; then
+        nc -z -w 1 127.0.0.1 11080 >/dev/null 2>&1
+    else
+        ( : >/dev/tcp/127.0.0.1/11080 ) 2>/dev/null
+    fi
+}
+if port_in_use; then
+    die '127.0.0.1:11080 is already in use. Check for another VPN session.'
+fi
+
+echo 'HKUVPN → SOCKS5 127.0.0.1:11080 · Ctrl+C to disconnect'
+if "$keychain" && [[ ${1:-} != --manual ]]; then
+    echo '出现 Response 时输入 Authenticator 的当次验证码。'
+    exec "$helper"
+fi
+
+PATH="$PATH:/usr/sbin:/opt/homebrew/bin:/usr/local/bin"
+client=$(type -P openconnect) || die 'Install openconnect first.'
+proxy=$(type -P ocproxy) || die 'Install ocproxy first.'
+# --script is interpreted by a shell. Use one quoted, absolute executable path.
+[[ "$proxy" == /* && "$proxy" != *"'"* ]] || die 'Use an absolute ocproxy path without single quotes.'
+echo 'Username = full HKU email · Password = Portal PIN · Response = MFA code'
+exec "$client" --timestamp --protocol=anyconnect --no-proxy --no-dtls \
+    --script-tun --script="exec '$proxy' -D 11080 -k 60" vpn2fa.hku.hk
